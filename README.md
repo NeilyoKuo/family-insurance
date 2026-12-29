@@ -1,2 +1,6 @@
-# family-insurance
-Interactive family insurance coverage dashboard (anonymized)
+# 家庭保險總覽儀表板
+
+互動式家庭保障總覽網頁（已完全去識別化，不含姓名、身分證字號、保單號碼、車牌與聯絡方式）。
+
+- 網址：https://neilyokuo.github.io/family-insurance/
+- 功能：總覽對比、爸爸／女兒個別保單明細與篩選、情境理賠試算模擬器、115 年車險明細與到期倒數、深淺色模式切換。
