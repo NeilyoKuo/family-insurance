@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>家庭保險總覽儀表板｜爸爸 & 女兒</title>
+  <title>家庭保險總覽儀表板｜爸爸・媽媽・女兒</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -114,7 +114,7 @@
             </span>
           </div>
           <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
-            整合爸爸保單、女兒保單（台壽＋全球雙實支＋富邦產＋定期壽險）與 115 年自用汽車保險（去識別化版本）
+            整合爸爸、媽媽、女兒三人保單明細與 115 年自用汽車保險（去識別化版本）
           </p>
         </div>
 
@@ -139,6 +139,9 @@
         </button>
         <button class="tab-btn shrink-0 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-medium transition cursor-pointer" role="tab" aria-selected="false" data-tab="father">
           爸爸
+        </button>
+        <button class="tab-btn shrink-0 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-medium transition cursor-pointer" role="tab" aria-selected="false" data-tab="mother">
+          媽媽
         </button>
         <button class="tab-btn shrink-0 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-medium transition cursor-pointer" role="tab" aria-selected="false" data-tab="daughter">
           女兒
@@ -259,6 +262,89 @@
           { insurer: "友邦人壽", code: "YRDR2", name: "十一助行失能照顧保險附約", category: "失能", plan: "一年期 / 500 萬", premium: 3350, premiumNote: "36歲參考費率", tags: ["失能一次金", "絕版神單"], detail: "疾病或意外導致 1-11 級失能，最高一次給付 500 萬元（依失能等級表 5%~100% 給付），保費極具槓桿效益。" },
           { insurer: "法巴人壽", code: "IDD", name: "金健康重大疾病保險", category: "重疾", plan: "一年期 / 100 萬", premium: 1000, premiumNote: "早期參考費率", tags: ["重大疾病", "保證續保"], detail: "定期重大疾病一次給付 100 萬元，保證續保（不含原位癌、輕度皮膚癌等）。" },
           { insurer: "新安東京產", code: "初次罹癌", name: "定期初次罹癌保險", category: "重疾", plan: "一年期 / 150 萬", premium: 934, premiumNote: "早期參考費率", tags: ["癌症一次金", "產險補強"], detail: "初次罹患癌症一次金 150 萬元，屬產險一年期補強型，無保證續保需留意續約通知。" }
+        ]
+      },
+
+      mother: {
+        name: "媽媽",
+        role: "成人女性（36 歲）",
+        subtitle: "遠雄人壽終身失能主約＋RJ1 康富高雜費實支（30 萬）＋RG1 重大傷病（100 萬）＋意外險",
+        estAnnualPremiumNote: "投保首期年繳合計 NT$ 10,909（2018/06/14 生效；RJ1、RG1 一年期附約隨年齡調整）",
+        totalAnnualPremium: 10909,
+        pillars: [
+          {
+            id: "medical",
+            title: "住院醫療（高雜費實支）",
+            color: "var(--chart-1)",
+            headline: "雜費 30 萬",
+            sub: "手術 20 萬不打折｜病房 1,500/日＋慰問金 7,000",
+            items: [
+              ["住院醫療雜費上限", "30 萬 / 次（遠雄 RJ1 計劃二，可副本理賠）"],
+              ["住院 / 門診手術費", "每次最高 20 萬（不分手術比例、不打折；限健保 2-2-7 手術）"],
+              ["住院日額 / 病房費", "1,500 元 / 日（病房費 1,000 ＋ 住院補助 500）"],
+              ["住院慰問金", "每次住院定額 7,000 元"],
+              ["門診手術雜費", "涵蓋健保 2-2-7 門診手術相關醫材雜費（共用雜費額度）"]
+            ]
+          },
+          {
+            id: "critical",
+            title: "重大傷病 / 癌症",
+            color: "var(--chart-3)",
+            headline: "100 萬",
+            sub: "健保重大傷病一次金（RG1）",
+            items: [
+              ["重大傷病一次金（含重度癌症）", "100 萬（遠雄 RG1，領取健保重大傷病證明即給付，保至 80 歲）"],
+              ["輕度癌症 / 原位癌", "目前無額外輕度防癌一次金（需留意 RG1 僅涵蓋需積極長期治療之癌症）"]
+            ]
+          },
+          {
+            id: "accident",
+            title: "意外傷害保障",
+            color: "var(--chart-4)",
+            headline: "身故 / 失能 100 萬",
+            sub: "意外實支 3 萬（MRB 乙型）",
+            items: [
+              ["意外身故", "100 萬（遠雄 RHA，續保至 75 歲）"],
+              ["意外失能一次金", "最高 120 萬（RHA 100 萬 ＋ HU2 20 萬，依 1-11 級比例）"],
+              ["意外醫療實支實付", "3 萬 / 次（遠雄 MRB 乙型，健保就醫無自負額，正本理賠）"]
+            ]
+          },
+          {
+            id: "disability",
+            title: "失能 / 長期照護",
+            color: "var(--chart-2)",
+            headline: "最高 4,000/月",
+            sub: "HU2 終身主約（保額 20 萬，保證 15 年）",
+            items: [
+              ["疾病失能一次金（1-11 級）", "最高 20 萬（HU2 依等級比例）＋ 1-6 級復健補償金 2.4 萬"],
+              ["失能生活扶助金（1-6 級）", "最高 4.8 萬 / 年（約 4,000/月，按等級比例給付、保證 15 年）"],
+              ["豁免保費", "1-11 級失能豁免後續主約保費"]
+            ]
+          },
+          {
+            id: "life",
+            title: "身故 / 壽險保障",
+            color: "var(--chart-5)",
+            headline: "退還保費 1.056 倍",
+            sub: "意外身故另計 100 萬（RHA）",
+            items: [
+              ["一般身故", "HU2 退還年繳保費總和 × 1.056 倍（無額外高額壽險）"],
+              ["意外身故", "100 萬（遠雄 RHA）"]
+            ]
+          }
+        ],
+        highlights: [
+          { type: "good", title: "絕版高雜費實支 RJ1 計劃二（雜費 30 萬＋手術不打折）", desc: "單張實支雜費上限高達 30 萬元、手術費 20 萬元不分手術比例表直接實支給付，每次住院再加 7,000 元慰問金，且可副本理賠，CP 值極高。" },
+          { type: "good", title: "已配置 100 萬重大傷病一次金（RG1）", desc: "領取健保重大傷病卡（含需積極治療之癌症、洗腎、自體免疫疾病等）即一次給付 100 萬元，保障至 80 歲。" },
+          { type: "warn", title: "單實支病房日額偏基礎、門診手術限 2-2-7", desc: "RJ1 住院日額僅 1,500 元/日（較難完全覆蓋高價單人房），且手術條款明定須符合健保 2-2-7 定義（部分門診處置不在範圍內）。" },
+          { type: "warn", title: "失能扶助、壽險與輕度癌症額度偏低", desc: "HU2（20 萬）主要為出單主約，1-6 級月扶助最高約 4,000 元；若無其他保險公司保單，可留意壽險、第二實支或長照／癌症補強。" }
+        ],
+        policies: [
+          { insurer: "遠雄人壽", code: "HU2", name: "超好心殘廢照護終身保險（106）", category: "失能", plan: "20 年期 / 20 萬（至 98 歲）", premium: 2940, premiumNote: "平準費率｜6/14 週年", tags: ["主約", "終身失能", "絕版神單"], detail: "2018/06/14 生效。1-11 級失能一次金最高 20 萬、1-6 級復健補償金 2.4 萬、1-6 級生活扶助金最高 4.8 萬/年（按等級比例、保證 15 年）、1-11 級豁免保費，身故退還所繳保費 1.056 倍。" },
+          { insurer: "遠雄人壽", code: "RJ1", name: "康富醫療健康保險附約", category: "醫療", plan: "計劃二（雜費 30 萬／至 84 歲）", premium: 4000, premiumNote: "28歲首期（自然費率）", tags: ["實支實付", "副本理賠", "手術不打折", "限2-2-7"], detail: "住院雜費最高 30 萬、住院／門診手術費最高 20 萬（不分手術比例表）、住院日額 1,000＋住院補助 500＝1,500/日、每次住院慰問金 7,000 元；手術須符合健保 2-2-7 定義。" },
+          { insurer: "遠雄人壽", code: "RG1", name: "保安心重大傷病一年定期附約", category: "重疾", plan: "一年期 / 100 萬（至 80 歲）", premium: 2790, premiumNote: "28歲首期（自然費率）", tags: ["重大傷病", "一次金"], detail: "符合全民健保重大傷病範圍（含多數癌症與重大慢性病）一次給付 100 萬元。" },
+          { insurer: "遠雄人壽", code: "RHA", name: "傷害保險附約", category: "意外", plan: "一年期 / 100 萬（至 75 歲）", premium: 810, premiumNote: "年繳", tags: ["意外死殘"], detail: "意外身故 100 萬元，意外 1-11 級失能依等級表最高 100 萬元。" },
+          { insurer: "遠雄人壽", code: "MRB", name: "傷害醫療保險附約（乙型）", category: "意外", plan: "一年期 / 3 萬（至 75 歲）", premium: 369, premiumNote: "年繳", tags: ["意外實支", "正本理賠"], detail: "因意外就醫（含門診／急診／住院）之醫療實支實付每次最高 3 萬元，以健保身分就醫無自負額。" }
         ]
       },
 
@@ -387,6 +473,8 @@
       tab: "overview",
       fatherFilter: "全部",
       fatherSearch: "",
+      motherFilter: "全部",
+      motherSearch: "",
       daughterFilter: "全部",
       daughterSearch: "",
       simPerson: "father",
@@ -422,27 +510,31 @@
     // =========================================================================
     function renderComparisonChartSVG() {
       const metrics = [
-        { label: "住院雜費（雙實支）", father: 29.6, daughter: 27.0, max: 35, unit: "萬" },
-        { label: "門診手術雜費", father: 12.0, daughter: 27.0, max: 35, unit: "萬" },
-        { label: "住院手術最高限額", father: 33.0, daughter: 42.0, max: 50, unit: "萬" },
-        { label: "癌症/重症一次金最高", father: 370, daughter: 600, max: 650, unit: "萬" },
-        { label: "疾病失能一次金", father: 572, daughter: 230, max: 620, unit: "萬" },
-        { label: "意外失能一次金", father: 530, daughter: 580, max: 620, unit: "萬" },
-        { label: "失能月扶助金", father: 3.0, daughter: 3.0, max: 4.0, unit: "萬/月" },
-        { label: "意外醫療實支", father: 3.0, daughter: 6.0, max: 8.0, unit: "萬" }
+        { label: "住院雜費上限（實支）", father: 29.6, mother: 30.0, daughter: 27.0, max: 35, unit: "萬" },
+        { label: "住院手術最高限額", father: 33.0, mother: 20.0, daughter: 42.0, max: 50, unit: "萬" },
+        { label: "門診手術雜費", father: 12.0, mother: 30.0, daughter: 27.0, max: 35, unit: "萬", note: "媽媽限健保 2-2-7 手術" },
+        { label: "癌症 / 重大傷病一次金", father: 370, mother: 100, daughter: 600, max: 650, unit: "萬" },
+        { label: "疾病失能一次金", father: 572, mother: 20, daughter: 230, max: 620, unit: "萬" },
+        { label: "意外失能一次金", father: 530, mother: 120, daughter: 580, max: 620, unit: "萬" },
+        { label: "失能月扶助金（最高）", father: 3.0, mother: 0.4, daughter: 3.0, max: 4.0, unit: "萬/月" },
+        { label: "意外醫療實支", father: 3.0, mother: 3.0, daughter: 6.0, max: 8.0, unit: "萬" }
       ];
 
       return `
         <div class="space-y-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">關鍵保障額度橫向對比</h3>
-              <p class="text-xs text-[var(--muted-foreground)]">一眼看出兩人各項保障強弱分佈（每列依該項目比例尺呈現）</p>
+              <h3 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">全家三人關鍵保障額度橫向對比</h3>
+              <p class="text-xs text-[var(--muted-foreground)]">一眼看出爸爸、媽媽、女兒各項保障強弱分佈（每列依該項目比例尺呈現）</p>
             </div>
-            <div class="flex items-center gap-4 text-xs">
+            <div class="flex flex-wrap items-center gap-3.5 text-xs">
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-3 h-3 rounded-sm inline-block" style="background: var(--chart-1);"></span>
                 <span class="text-[var(--foreground)] font-medium">爸爸</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-sm inline-block" style="background: var(--chart-2);"></span>
+                <span class="text-[var(--foreground)] font-medium">媽媽</span>
               </span>
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-3 h-3 rounded-sm inline-block" style="background: var(--chart-3);"></span>
@@ -454,13 +546,14 @@
           <div class="space-y-3">
             ${metrics.map(m => {
               const fPct = Math.min(100, Math.round((m.father / m.max) * 100));
+              const mPct = Math.min(100, Math.round((m.mother / m.max) * 100));
               const dPct = Math.min(100, Math.round((m.daughter / m.max) * 100));
               return `
                 <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--card-border)] space-y-2">
-                  <div class="flex items-center justify-between text-xs font-medium text-[var(--foreground)]">
-                    <span>${m.label}</span>
+                  <div class="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-[var(--foreground)]">
+                    <span>${m.label}${m.note ? ` <span class="text-[var(--muted-foreground)] font-normal">（${m.note}）</span>` : ""}</span>
                     <span class="text-[var(--muted-foreground)] tabular-nums">
-                      爸爸 ${m.father}${m.unit} ／ 女兒 ${m.daughter}${m.unit}
+                      爸爸 ${m.father} ／ 媽媽 ${m.mother} ／ 女兒 ${m.daughter}${m.unit}
                     </span>
                   </div>
                   <div class="space-y-1.5">
@@ -470,6 +563,13 @@
                         <div class="h-full rounded-full bar-fill" style="width:${fPct}%; background: var(--chart-1);"></div>
                       </div>
                       <span class="text-xs font-semibold tabular-nums text-[var(--foreground)] w-16 text-right shrink-0">${m.father}${m.unit}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs text-[var(--muted-foreground)] w-10 shrink-0">媽媽</span>
+                      <div class="flex-1 h-2.5 rounded-full overflow-hidden bg-[var(--background)]">
+                        <div class="h-full rounded-full bar-fill" style="width:${mPct}%; background: var(--chart-2);"></div>
+                      </div>
+                      <span class="text-xs font-semibold tabular-nums text-[var(--foreground)] w-16 text-right shrink-0">${m.mother}${m.unit}</span>
                     </div>
                     <div class="flex items-center gap-2">
                       <span class="text-xs text-[var(--muted-foreground)] w-10 shrink-0">女兒</span>
@@ -537,32 +637,24 @@
     function renderOverview() {
       const kpis = [
         {
-          label: "雙實支住院雜費",
-          v1: "爸爸 29.6 萬",
-          v2: "女兒 27.0 萬",
-          note: "兩人皆為雙實支實付（正＋副 / 副＋副）",
+          label: "住院實支雜費上限",
+          rows: ["爸爸：29.6 萬（雙實支）", "媽媽：30.0 萬（遠雄 RJ1）", "女兒：27.0 萬（雙實支）"],
           color: "var(--chart-1)"
         },
         {
-          label: "門診手術雜費",
-          v1: "爸爸 12.0 萬",
-          v2: "女兒 27.0 萬",
-          note: "女兒兩家皆賠（HNRB 15 + XHR 12）；爸爸由 XHR 承擔",
-          color: "var(--chart-4)"
-        },
-        {
-          label: "癌症 / 重症一次金",
-          v1: "爸爸 最高 370 萬",
-          v2: "女兒 最高 600 萬",
-          note: "女兒為台壽 YCC 500 萬 ＋ CIR3 100 萬",
+          label: "癌症 / 重大傷病一次金",
+          rows: ["爸爸：最高 370 萬", "媽媽：100 萬（RG1）", "女兒：最高 600 萬"],
           color: "var(--chart-3)"
         },
         {
           label: "失能月扶助金（1-6級）",
-          v1: "爸爸 3 萬/月",
-          v2: "女兒 3 萬/月",
-          note: "爸爸保至 65 歲｜女兒為雙終身給付",
+          rows: ["爸爸：3 萬/月（至 65 歲）", "媽媽：最高 4 千/月（HU2）", "女兒：3 萬/月（雙終身）"],
           color: "var(--chart-2)"
+        },
+        {
+          label: "意外實支 / 車險防護",
+          rows: ["爸 3 萬｜媽 3 萬｜女 6 萬", "車險超額 1,000 萬＋丙式 37.1 萬", "車險將於 2027/01/22 到期"],
+          color: "var(--chart-4)"
         }
       ];
 
@@ -571,18 +663,17 @@
           ${kpis.map(k => `
             <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2 relative overflow-hidden shadow-sm">
               <div class="h-1 w-full absolute top-0 left-0" style="background:${k.color};"></div>
-              <div class="text-xs font-medium text-[var(--muted-foreground)]">${k.label}</div>
-              <div class="space-y-0.5">
-                <div class="text-base font-bold text-[var(--foreground)] tabular-nums">${k.v1}</div>
-                <div class="text-sm font-semibold tabular-nums" style="color:${k.color};">${k.v2}</div>
+              <div class="text-xs font-semibold text-[var(--muted-foreground)]">${k.label}</div>
+              <div class="space-y-1 text-xs sm:text-sm">
+                ${k.rows.map((line, i) => `<div class="${i === 0 ? 'font-bold text-[var(--foreground)]' : 'font-medium text-[var(--foreground)]'} tabular-nums">${line}</div>`).join("")}
               </div>
-              <div class="text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--card-border)]">${k.note}</div>
             </div>
           `).join("")}
         </section>
 
-        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
           ${renderPersonSummaryCard("father", "var(--chart-1)")}
+          ${renderPersonSummaryCard("mother", "var(--chart-2)")}
           ${renderPersonSummaryCard("daughter", "var(--chart-3)")}
         </section>
 
@@ -667,8 +758,8 @@
 
     function renderPersonDetail(key) {
       const p = DATA[key];
-      const filterKey = key === "father" ? "fatherFilter" : "daughterFilter";
-      const searchKey = key === "father" ? "fatherSearch" : "daughterSearch";
+      const filterKey = key === "father" ? "fatherFilter" : key === "mother" ? "motherFilter" : "daughterFilter";
+      const searchKey = key === "father" ? "fatherSearch" : key === "mother" ? "motherSearch" : "daughterSearch";
       const activeFilter = state[filterKey];
       const searchText = state[searchKey].trim().toLowerCase();
 
@@ -888,6 +979,34 @@
             note: "符合重度癌症且取得重大傷病卡時：XDC 100 萬 ＋ 新安 150 萬 ＋ 法巴 100 萬 ＋ DBB 20 萬（實際依條款認定）"
           });
         }
+      } else if (state.simPerson === "mother") {
+        const rj1Comfort = state.simIsOutpatient ? 0 : 7000;
+        const rj1Daily = state.simIsOutpatient ? 0 : days * 1500;
+        const rj1Misc = Math.min(miscCost, 300000);
+        const rj1Surg = Math.min(surgCost, 200000);
+        rows.push({
+          insurer: "遠雄人壽 RJ1 計劃二（副本實支・手術不打折）",
+          pay: rj1Comfort + rj1Daily + rj1Misc + rj1Surg,
+          note: state.simIsOutpatient
+            ? `門診手術雜費 ${fmtMoney(rj1Misc)}（上限 30 萬）＋ 門診手術費 ${fmtMoney(rj1Surg)}（上限 20 萬，限健保 2-2-7 手術）`
+            : `慰問金 7,000 ＋ 日額 ${fmtMoney(rj1Daily)}（1,500×${days}天）＋ 雜費 ${fmtMoney(rj1Misc)}（上限 30 萬）＋ 手術 ${fmtMoney(rj1Surg)}（上限 20 萬不打折，限 2-2-7）`
+        });
+
+        if (state.simIsAccident) {
+          rows.push({
+            insurer: "遠雄人壽 MRB 乙型（意外實支・正本）",
+            pay: Math.min(totalExpense, 30000),
+            note: "意外醫療實支實付上限 3 萬（健保身分就醫無自負額，需收據正本）"
+          });
+        }
+
+        if (state.simIsCancer) {
+          rows.push({
+            insurer: "遠雄人壽 RG1（重大傷病一次金）",
+            pay: 1000000,
+            note: "確診需積極長期治療之癌症並取得健保重大傷病證明，一次給付 100 萬元（不含原位癌／輕度癌）"
+          });
+        }
       } else {
         const hnrbRoom = state.simIsOutpatient ? 0 : Math.min(roomCost, days * 2000);
         const hnrbMisc = Math.min(miscCost, 150000);
@@ -941,6 +1060,7 @@
       const sim = calcSimulation();
       const coverageRatio = sim.totalExpense > 0 ? Math.round((sim.totalPay / sim.totalExpense) * 100) : 100;
       const net = sim.totalPay - sim.totalExpense;
+      const simPersonName = state.simPerson === "father" ? "爸爸" : state.simPerson === "mother" ? "媽媽" : "女兒";
 
       return `
         <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-5 shadow-sm">
@@ -949,10 +1069,14 @@
               <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">情境理賠試算模擬器</h2>
               <p class="text-xs text-[var(--muted-foreground)]">選擇對象與醫療情境，即時試算現有保單的實支與一次金給付概估</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button type="button" data-sim-person="father" data-active="${state.simPerson === 'father'}"
                 class="chip-btn px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer">
                 爸爸
+              </button>
+              <button type="button" data-sim-person="mother" data-active="${state.simPerson === 'mother'}"
+                class="chip-btn px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer">
+                媽媽
               </button>
               <button type="button" data-sim-person="daughter" data-active="${state.simPerson === 'daughter'}"
                 class="chip-btn px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer">
@@ -1040,7 +1164,7 @@
               </div>
 
               <div class="space-y-2.5">
-                <div class="text-xs font-bold text-[var(--foreground)]">各保單預估給付拆解（${state.simPerson === 'father' ? '爸爸' : '女兒'}）</div>
+                <div class="text-xs font-bold text-[var(--foreground)]">各保單預估給付拆解（${simPersonName}）</div>
                 ${sim.rows.map(r => `
                   <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div class="space-y-0.5 min-w-0">
@@ -1214,6 +1338,9 @@
       } else if (state.tab === "father") {
         root.innerHTML = renderPersonDetail("father");
         bindPersonEvents("father");
+      } else if (state.tab === "mother") {
+        root.innerHTML = renderPersonDetail("mother");
+        bindPersonEvents("mother");
       } else if (state.tab === "daughter") {
         root.innerHTML = renderPersonDetail("daughter");
         bindPersonEvents("daughter");
@@ -1226,8 +1353,8 @@
     }
 
     function bindPersonEvents(key) {
-      const filterKey = key === "father" ? "fatherFilter" : "daughterFilter";
-      const searchKey = key === "father" ? "fatherSearch" : "daughterSearch";
+      const filterKey = key === "father" ? "fatherFilter" : key === "mother" ? "motherFilter" : "daughterFilter";
+      const searchKey = key === "father" ? "fatherSearch" : key === "mother" ? "motherSearch" : "daughterSearch";
 
       document.querySelectorAll("[data-filter]").forEach(btn => {
         btn.addEventListener("click", () => {
