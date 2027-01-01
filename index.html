@@ -90,6 +90,29 @@
     .bar-fill {
       transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
     }
+    .ai-md h2, .ai-md h3, .ai-md h4 { font-weight: 700; margin: 0.75rem 0 0.35rem; color: var(--foreground); }
+    .ai-md h2 { font-size: 0.95rem; }
+    .ai-md h3 { font-size: 0.875rem; }
+    .ai-md p { margin: 0.35rem 0; line-height: 1.65; }
+    .ai-md ul, .ai-md ol { margin: 0.35rem 0 0.5rem 1.25rem; padding: 0; }
+    .ai-md ul { list-style-type: disc; }
+    .ai-md ol { list-style-type: decimal; }
+    .ai-md li { margin: 0.2rem 0; line-height: 1.6; }
+    .ai-md strong { font-weight: 700; color: var(--foreground); }
+    .ai-md code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82em;
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.35rem;
+      background: var(--background);
+      border: 1px solid var(--card-border);
+    }
+    .ai-md table { width: 100%; border-collapse: collapse; margin: 0.5rem 0; font-size: 0.78rem; }
+    .ai-md th, .ai-md td { border: 1px solid var(--card-border); padding: 0.35rem 0.5rem; text-align: left; }
+    .ai-md th { background: var(--background); font-weight: 700; }
+    .ai-md hr { border: none; border-top: 1px solid var(--card-border); margin: 0.65rem 0; }
+    @keyframes aiPulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+    .ai-cursor { display: inline-block; width: 0.45rem; height: 0.95rem; background: var(--primary); vertical-align: text-bottom; margin-left: 2px; animation: aiPulse 1s infinite; }
   </style>
   <script>
     (function () {
@@ -148,6 +171,9 @@
         </button>
         <button class="tab-btn shrink-0 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-medium transition cursor-pointer" role="tab" aria-selected="false" data-tab="simulator">
           情境理賠試算
+        </button>
+        <button class="tab-btn shrink-0 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-medium transition cursor-pointer" role="tab" aria-selected="false" data-tab="advisor">
+          ✦ AI 保單顧問
         </button>
         <button class="tab-btn shrink-0 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-medium transition cursor-pointer" role="tab" aria-selected="false" data-tab="car">
           115 年車險
@@ -490,7 +516,18 @@
       simSurg: 8,
       simIsOutpatient: false,
       simIsAccident: false,
-      simIsCancer: false
+      simIsCancer: false,
+      aiApiKey: localStorage.getItem("ins-gemini-api-key") || "",
+      aiModel: localStorage.getItem("ins-gemini-model") || "gemini-helium",
+      aiFocus: "all",
+      aiMessages: [],
+      aiInteractionId: null,
+      aiStreaming: false,
+      aiSettingsOpen: !localStorage.getItem("ins-gemini-api-key"),
+      aiShowKey: false,
+      aiDraft: "",
+      aiError: "",
+      aiAbortCtrl: null
     };
 
     // =========================================================================
@@ -1191,9 +1228,16 @@
                 `).join("")}
               </div>
 
-              <p class="text-xs text-[var(--muted-foreground)]">
-                ※ 試算僅供快速掌握保障結構：手術費實際理賠須乘以各保單「手術名稱及費用表」百分比；實支正副本規則須符合醫療院所收據開立規定。
-              </p>
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-[var(--card-border)]">
+                <p class="text-xs text-[var(--muted-foreground)]">
+                  ※ 試算僅供快速掌握保障結構：手術費實際理賠須乘以各保單「手術名稱及費用表」百分比；實支正副本規則須符合醫療院所收據開立規定。
+                </p>
+                <button type="button" onclick="askAiAboutCurrentSim()"
+                  class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition"
+                  style="background: var(--primary); color: var(--primary-foreground);">
+                  ✦ 問 AI 這個試算情境 →
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -1329,6 +1373,690 @@
     }
 
     // =========================================================================
+    // AI INSURANCE ADVISOR TAB (BYOK Gemini Interactions API — Client-Side Only)
+    // =========================================================================
+    const AI_MODELS = [
+      {
+        id: "gemini-helium",
+        label: "Gemini Helium（推薦｜快速均衡）",
+        desc: "最新日常顧問預設模型，速度快、條款推理精準",
+        inputPerM: 1.5,
+        cachedPerM: 0.075,
+        outputPerM: 7.5
+      },
+      {
+        id: "gemini-4-hydrogen",
+        label: "Gemini 4 Hydrogen（支援免費額度）",
+        desc: "與 VeloMind 相同之均衡模型（$1.50 / $7.50 per 1M）",
+        inputPerM: 1.5,
+        cachedPerM: 0.075,
+        outputPerM: 7.5
+      },
+      {
+        id: "gemini-3.5-flash-lite",
+        label: "Gemini 3.5 Flash-Lite（最省額度）",
+        desc: "最快速、最低成本（$0.30 / $2.50 per 1M）",
+        inputPerM: 0.3,
+        cachedPerM: 0.03,
+        outputPerM: 2.5
+      },
+      {
+        id: "gemini-4-neon",
+        label: "Gemini 4 Neon（進階深度推理）",
+        desc: "複雜條款交叉比對與理賠規劃（$3.00 / $15.00 per 1M）",
+        inputPerM: 3.0,
+        cachedPerM: 0.15,
+        outputPerM: 15.0
+      },
+      {
+        id: "gemini-4-carbon",
+        label: "Gemini 4 Carbon（旗艦深度分析）",
+        desc: "最高深度分析能力（$4.00 / $20.00 per 1M）",
+        inputPerM: 4.0,
+        cachedPerM: 0.2,
+        outputPerM: 20.0
+      }
+    ];
+
+    const AI_QUICK_PROMPTS = {
+      all: [
+        "幫我比較爸爸、媽媽、女兒三人目前最主要的保障缺口與補強優先順序",
+        "如果爸爸確診肺腺癌 1A，住院 5 天花費 18 萬，各家保單分別怎麼理賠？",
+        "女兒做門診微創手術花 8 萬元，全球跟元大各自能申請多少？要注意什麼？",
+        "媽媽遠雄 RJ1 的門診手術「限 2-2-7」與「病房差額不併雜費」實務上怎麼因應？"
+      ],
+      father: [
+        "爸爸如果確診肺腺癌 1A，住院 5 天自費 15 萬，各家保單怎麼理賠？",
+        "爸爸目前少了獨立防癌險，原位癌或第一期大腸癌會賠多少？怎麼用最低保費補強？",
+        "爸爸的全球 XDK-Q 失扶 65 與友邦 YRDR2，遇到 1-6 級失能分別領多少？",
+        "爸爸如果要補強 300～500 萬定期壽險與防癌一次金，建議怎麼搭配？"
+      ],
+      mother: [
+        "媽媽住院 5 天、單人房每天 4,000、雜費 18 萬、手術 6 萬，遠雄 RJ1 會賠多少？",
+        "媽媽遠雄 RJ1 門診手術限健保 2-2-7，如果遇到門診 2-2-6 處置怎麼辦？",
+        "媽媽遠雄 RG1 重大傷病 100 萬，原位癌或自體免疫疾病會理賠嗎？",
+        "媽媽目前單實支＋100 萬重傷，最建議先補強哪一項保障？"
+      ],
+      daughter: [
+        "女兒住院 4 天住單人房（每天 4,500）＋雜費 12 萬＋手術 5 萬，全球跟元大怎麼賠？",
+        "女兒不小心發生嚴重燙傷需要住院植皮，新安東京快樂童年＋元大＋全球會怎麼啟動？",
+        "女兒的三家終身失能（好心 200＋LDC-L＋DE）各自怎麼給付？需要注意哪些扣款或續保點？",
+        "女兒現在這份年繳不到 2 萬的保單，還有需要再多買任何保險嗎？"
+      ],
+      car: [
+        "如果開車不小心追撞高價進口車，我們 115 年車險的第三人＋超額 1,000 萬夠賠嗎？",
+        "車險 09 丙式車碰車跟乙式差在哪？如果停在路邊被不明車輛刮傷有賠嗎？",
+        "我們的 50A 駕駛人傷害險有「約定駕駛人」，如果換媽媽開車出事會賠嗎？",
+        "115 年車險即將在 2027/01/22 到期，續保時有哪些項目建議保留或調整？"
+      ]
+    };
+
+    function calcAiUsageCost(modelId, rawUsage) {
+      if (!rawUsage) return null;
+      const meta = AI_MODELS.find(m => m.id === modelId) || AI_MODELS[0];
+      const inputTokens = rawUsage.total_input_tokens ?? rawUsage.input_tokens ?? 0;
+      const cachedTokens = Math.min(inputTokens, rawUsage.total_cached_tokens ?? rawUsage.cached_tokens ?? 0);
+      const uncachedInput = Math.max(0, inputTokens - cachedTokens);
+      const outputTokens = rawUsage.total_output_tokens ?? rawUsage.output_tokens ?? 0;
+      const thoughtTokens = rawUsage.total_thought_tokens ?? rawUsage.thought_tokens ?? 0;
+      const totalTokens = rawUsage.total_tokens ?? (inputTokens + outputTokens + thoughtTokens);
+      const billableOutput = totalTokens >= inputTokens + outputTokens + thoughtTokens
+        ? outputTokens + thoughtTokens
+        : Math.max(outputTokens, thoughtTokens);
+      const costUsd =
+        (uncachedInput / 1e6) * meta.inputPerM +
+        (cachedTokens / 1e6) * meta.cachedPerM +
+        (billableOutput / 1e6) * meta.outputPerM;
+      return { inputTokens, cachedTokens, outputTokens: billableOutput, totalTokens, costUsd };
+    }
+
+    function buildInsuranceSystemPrompt() {
+      const serializePerson = (key) => {
+        const p = DATA[key];
+        const pillars = p.pillars.map(pil =>
+          `  - ${pil.title}（${pil.headline}｜${pil.sub}）：\n` +
+          pil.items.map(([k, v]) => `    * ${k}：${v}`).join("\n")
+        ).join("\n");
+        const policies = p.policies.map(pol =>
+          `  - [${pol.insurer}] ${pol.code} ${pol.name}｜${pol.plan}｜年繳 ${pol.premium} 元（${pol.premiumNote}）｜標籤：${pol.tags.join("、")}\n    條款重點：${pol.detail}`
+        ).join("\n");
+        return `### ${p.name}（${p.role}）\n- 摘要：${p.subtitle}\n- 保費說明：${p.estAnnualPremiumNote}\n- 保障支柱：\n${pillars}\n- 保單明細：\n${policies}`;
+      };
+
+      const car = DATA.car;
+      const carText = `### 115 年汽車保險（${car.insurer}）\n- 車輛：${car.vehicle}\n- 保期：${car.period}\n- 總保費：${car.totalPremium} 元（強制 ${car.compulsoryPremium} ＋ 任意 ${car.voluntaryPremium}）\n- 約定條款：${car.driverClause}\n` +
+        car.items.map(it => `  - [${it.code}] ${it.name}（${it.group}）：${it.coverage}｜保費 ${it.premium} 元｜${it.note}`).join("\n");
+
+      const simPersonName = state.simPerson === "father" ? "爸爸" : state.simPerson === "mother" ? "媽媽" : "女兒";
+      const simNote = `目前「情境理賠試算」分頁的設定：對象=${simPersonName}、${state.simIsOutpatient ? "門診手術" : `住院 ${state.simDays} 天（病房差額 ${state.simRoomDaily} 元/日）`}、雜費 ${state.simMisc} 萬、手術費 ${state.simSurg} 萬、意外事故=${state.simIsAccident ? "是" : "否"}、重度癌症/重傷=${state.simIsCancer ? "是" : "否"}。`;
+
+      const focusMap = {
+        all: "全家綜合（爸爸、媽媽、女兒與車險）",
+        father: "爸爸（42 歲）",
+        mother: "媽媽（36 歲）",
+        daughter: "女兒（7 歲）",
+        car: "115 年汽車保險"
+      };
+
+      return `你是一位專精台灣人身保險與產物保險條款的資深理賠顧問與保單健檢專家。
+請一律使用**繁體中文（台灣保險術語：實支實付、副本理賠、健保 2-2-7、重大傷病卡、失能扶助金、減額繳清、附約延續、超額責任險等）**回答。
+
+## 回答原則
+1. **嚴格依據下方已核對的家庭實單資料**回答，切勿憑空捏造未投保的險種或過時數字。
+2. 回答理賠試算問題時，請**逐張保單拆解**（寫出保險公司＋險種代碼＋預估金額＋條款前提／注意事項），最後給出總計與實務申請提醒（例如收據正副本順序、診斷書寫法、健保重大傷病證明）。
+3. 語氣客觀、精準、條理清晰，善用重點清單與簡潔表格，避免冗長空話。
+4. 最後可簡短提醒「實際理賠仍以診斷證明書、醫療收據與各保單條款最終核定為準」。
+
+## 目前使用者關注焦點
+- 焦點對象：${focusMap[state.aiFocus] || "全家綜合"}
+- ${simNote}
+
+## 全家完整保單資料（已去識別化實單）
+${serializePerson("father")}
+
+${serializePerson("mother")}
+
+${serializePerson("daughter")}
+
+${carText}`;
+    }
+
+    function renderSimpleMarkdown(md) {
+      const safe = escapeHtml(md || "");
+      const lines = safe.split("\n");
+      let html = "";
+      let inUl = false;
+      let inOl = false;
+      let tableRows = [];
+
+      const flushLists = () => {
+        if (inUl) { html += "</ul>"; inUl = false; }
+        if (inOl) { html += "</ol>"; inOl = false; }
+      };
+      const flushTable = () => {
+        if (!tableRows.length) return;
+        const rows = tableRows.filter(r => !/^\|?[\s:-]+\|[\s|:-]*$/.test(r.trim()));
+        if (rows.length) {
+          html += '<div class="overflow-x-auto"><table>';
+          rows.forEach((row, idx) => {
+            const cells = row.replace(/^\||\|$/g, "").split("|").map(c => formatInline(c.trim()));
+            const tag = idx === 0 ? "th" : "td";
+            html += "<tr>" + cells.map(c => `<${tag}>${c}</${tag}>`).join("") + "</tr>";
+          });
+          html += "</table></div>";
+        }
+        tableRows = [];
+      };
+      const formatInline = (txt) => txt
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
+      for (const rawLine of lines) {
+        const line = rawLine.trimEnd();
+        const trimmed = line.trim();
+        if (/^\|.+\|$/.test(trimmed)) {
+          flushLists();
+          tableRows.push(trimmed);
+          continue;
+        } else {
+          flushTable();
+        }
+        if (!trimmed) {
+          flushLists();
+          continue;
+        }
+        if (/^---+$/.test(trimmed)) {
+          flushLists();
+          html += "<hr>";
+          continue;
+        }
+        const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+        if (hMatch) {
+          flushLists();
+          const lvl = Math.min(4, Math.max(2, hMatch[1].length));
+          html += `<h${lvl}>${formatInline(hMatch[2])}</h${lvl}>`;
+          continue;
+        }
+        const ulMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+        if (ulMatch) {
+          if (inOl) { html += "</ol>"; inOl = false; }
+          if (!inUl) { html += "<ul>"; inUl = true; }
+          html += `<li>${formatInline(ulMatch[1])}</li>`;
+          continue;
+        }
+        const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+        if (olMatch) {
+          if (inUl) { html += "</ul>"; inUl = false; }
+          if (!inOl) { html += "<ol>"; inOl = true; }
+          html += `<li>${formatInline(olMatch[1])}</li>`;
+          continue;
+        }
+        flushLists();
+        html += `<p>${formatInline(trimmed)}</p>`;
+      }
+      flushTable();
+      flushLists();
+      return html;
+    }
+
+    async function streamGeminiInsuranceReply({ apiKey, model, systemInstruction, input, previousInteractionId, signal, onDelta }) {
+      const body = {
+        model,
+        system_instruction: systemInstruction,
+        input,
+        stream: true
+      };
+      if (previousInteractionId) {
+        body.previous_interaction_id = previousInteractionId;
+      }
+
+      const resp = await fetch("https://generativelanguage.googleapis.com/v1/interactions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "text/event-stream",
+          "x-goog-api-key": apiKey.trim()
+        },
+        body: JSON.stringify(body),
+        signal
+      });
+
+      if (!resp.ok) {
+        let errText = `HTTP ${resp.status}`;
+        try {
+          const errJson = await resp.json();
+          errText = errJson?.error?.message || errText;
+        } catch (_) {}
+        throw new Error(errText);
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let fullText = "";
+      let interactionId = previousInteractionId || null;
+      let usage = null;
+
+      const handleEvent = (dataStr) => {
+        if (!dataStr || dataStr === "[DONE]") return;
+        let ev;
+        try { ev = JSON.parse(dataStr); } catch (_) { return; }
+        const type = ev.event_type || "";
+        if (type === "interaction.created" && ev.interaction?.id) {
+          interactionId = ev.interaction.id;
+        } else if (type === "step.start" && ev.step?.type === "model_output" && Array.isArray(ev.step.content)) {
+          for (const part of ev.step.content) {
+            if (part?.type === "text" && part.text) {
+              fullText += part.text;
+              onDelta(fullText);
+            }
+          }
+        } else if (type === "step.delta" && ev.delta?.type === "text" && ev.delta.text) {
+          fullText += ev.delta.text;
+          onDelta(fullText);
+        } else if (type === "interaction.completed") {
+          if (ev.interaction?.id) interactionId = ev.interaction.id;
+          if (ev.interaction?.usage) usage = calcAiUsageCost(model, ev.interaction.usage);
+          if (!fullText && Array.isArray(ev.interaction?.steps)) {
+            for (const st of ev.interaction.steps) {
+              if (st.type === "model_output" && Array.isArray(st.content)) {
+                for (const p of st.content) {
+                  if (p?.type === "text" && p.text) fullText += p.text;
+                }
+              }
+            }
+            if (fullText) onDelta(fullText);
+          }
+        } else if (ev.error?.message) {
+          throw new Error(ev.error.message);
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const chunks = buffer.split(/\r?\n\r?\n/);
+        buffer = chunks.pop() || "";
+        for (const chunk of chunks) {
+          const dataLines = chunk
+            .split(/\r?\n/)
+            .filter(l => l.startsWith("data:"))
+            .map(l => l.slice(5).trim());
+          if (dataLines.length) handleEvent(dataLines.join("\n"));
+        }
+      }
+      if (buffer.trim()) {
+        const dataLines = buffer.split(/\r?\n/).filter(l => l.startsWith("data:")).map(l => l.slice(5).trim());
+        if (dataLines.length) handleEvent(dataLines.join("\n"));
+      }
+      return { text: fullText, interactionId, usage };
+    }
+
+    async function sendAdvisorQuestion(customText) {
+      if (state.aiStreaming) return;
+      const text = (typeof customText === "string" ? customText : state.aiDraft).trim();
+      if (!text) return;
+      if (!state.aiApiKey.trim()) {
+        state.aiSettingsOpen = true;
+        state.aiError = "請先於上方輸入並儲存您的 Gemini API Key（僅存於本機瀏覽器，不會上傳至 GitHub）。";
+        render();
+        return;
+      }
+
+      state.aiError = "";
+      state.aiDraft = "";
+      state.aiMessages.push({ role: "user", text });
+      const assistantMsg = { role: "assistant", text: "", model: state.aiModel, usage: null, streaming: true };
+      state.aiMessages.push(assistantMsg);
+      state.aiStreaming = true;
+      const ctrl = new AbortController();
+      state.aiAbortCtrl = ctrl;
+      render();
+      scrollAdvisorToBottom();
+
+      try {
+        const result = await streamGeminiInsuranceReply({
+          apiKey: state.aiApiKey,
+          model: state.aiModel,
+          systemInstruction: buildInsuranceSystemPrompt(),
+          input: text,
+          previousInteractionId: state.aiInteractionId,
+          signal: ctrl.signal,
+          onDelta: (partial) => {
+            assistantMsg.text = partial;
+            const streamEl = document.getElementById("ai-streaming-content");
+            if (streamEl) {
+              streamEl.innerHTML = renderSimpleMarkdown(partial) + '<span class="ai-cursor"></span>';
+              scrollAdvisorToBottom();
+            }
+          }
+        });
+        assistantMsg.text = result.text || "（AI 未回傳文字內容，請重試）";
+        assistantMsg.usage = result.usage;
+        if (result.interactionId) state.aiInteractionId = result.interactionId;
+      } catch (err) {
+        if (err.name === "AbortError") {
+          assistantMsg.text = assistantMsg.text ? assistantMsg.text + "\n\n（已手動停止生成）" : "（已手動停止生成）";
+        } else {
+          state.aiError = "呼叫 Gemini API 失敗：" + (err.message || String(err));
+          if (!assistantMsg.text) state.aiMessages.pop();
+        }
+      } finally {
+        assistantMsg.streaming = false;
+        state.aiStreaming = false;
+        state.aiAbortCtrl = null;
+        render();
+        scrollAdvisorToBottom();
+      }
+    }
+
+    function scrollAdvisorToBottom() {
+      const box = document.getElementById("ai-chat-scroll");
+      if (box) box.scrollTop = box.scrollHeight;
+    }
+
+    function askAiAboutCurrentSim() {
+      const personName = state.simPerson === "father" ? "爸爸" : state.simPerson === "mother" ? "媽媽" : "女兒";
+      const sim = calcSimulation();
+      const flags = [
+        state.simIsOutpatient ? "門診手術" : `住院 ${state.simDays} 天（病房差額 ${state.simRoomDaily} 元/日）`,
+        `雜費 ${state.simMisc} 萬`,
+        `手術費 ${state.simSurg} 萬`,
+        state.simIsAccident ? "意外事故" : null,
+        state.simIsCancer ? "重度癌症/重大傷病" : null
+      ].filter(Boolean).join("、");
+      state.aiFocus = state.simPerson;
+      state.aiDraft = `請幫我詳細分析「${personName}」在這個情境下的理賠：${flags}（總花費約 ${fmtMoney(sim.totalExpense)}）。請逐張保單說明實務上能不能順利理賠、正副本收據與診斷書要注意什麼眉角？`;
+      switchTab("advisor");
+      setTimeout(() => {
+        const ta = document.getElementById("ai-input");
+        if (ta) ta.focus();
+      }, 50);
+    }
+
+    function renderAdvisor() {
+      const hasKey = Boolean(state.aiApiKey.trim());
+      const activeModel = AI_MODELS.find(m => m.id === state.aiModel) || AI_MODELS[0];
+      const focusOptions = [
+        ["all", "全家綜合"],
+        ["father", "爸爸"],
+        ["mother", "媽媽"],
+        ["daughter", "女兒"],
+        ["car", "115 年車險"]
+      ];
+      const prompts = AI_QUICK_PROMPTS[state.aiFocus] || AI_QUICK_PROMPTS.all;
+
+      return `
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+          <!-- Header -->
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">✦ AI 保單顧問（Gemini）</h2>
+                <span class="px-2 py-0.5 rounded-full text-xs font-semibold border"
+                  style="background: color-mix(in srgb, ${hasKey ? 'var(--success)' : 'var(--warning)'} 14%, transparent); border-color: color-mix(in srgb, ${hasKey ? 'var(--success)' : 'var(--warning)'} 45%, transparent); color: var(--foreground);">
+                  ${hasKey ? "✓ 已設定本機 API Key" : "▲ 尚未設定 API Key"}
+                </span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                自動帶入爸爸、媽媽、女兒全部實單條款與 115 年車險（完全去識別化，API Key 僅存於您的瀏覽器本機）。
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" id="ai-toggle-settings"
+                class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] text-xs font-semibold text-[var(--foreground)] cursor-pointer transition">
+                ⚙ API Key 與模型設定
+              </button>
+              <button type="button" id="ai-reset-chat"
+                class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] text-xs font-semibold text-[var(--foreground)] cursor-pointer transition">
+                ↺ 開啟新對話
+              </button>
+            </div>
+          </div>
+
+          <!-- Collapsible BYOK Settings Panel -->
+          ${state.aiSettingsOpen ? `
+            <div class="p-4 rounded-xl bg-[var(--content)] border border-[var(--card-border)] space-y-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="ai-key-input" class="text-xs font-bold text-[var(--foreground)]">Gemini API Key（與 VeloMind 共用同一把即可）</label>
+                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"
+                      class="text-xs underline" style="color: var(--primary);">取得 API Key ↗</a>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <input id="ai-key-input" type="${state.aiShowKey ? "text" : "password"}" value="${escapeHtml(state.aiApiKey)}"
+                      placeholder="貼上 AIza... 開頭的 Gemini API Key"
+                      class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--foreground)] font-mono focus:outline-none focus:border-[var(--primary)]" />
+                    <button type="button" id="ai-toggle-show-key"
+                      class="px-2.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+                      ${state.aiShowKey ? "隱藏" : "顯示"}
+                    </button>
+                    <button type="button" id="ai-save-key"
+                      class="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                      style="background: var(--primary); color: var(--primary-foreground);">
+                      儲存
+                    </button>
+                    ${hasKey ? `
+                      <button type="button" id="ai-clear-key"
+                        class="px-2.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--danger)] cursor-pointer">
+                        清除
+                      </button>
+                    ` : ""}
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <label for="ai-model-select" class="text-xs font-bold text-[var(--foreground)]">選擇模型</label>
+                  <select id="ai-model-select"
+                    class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+                    ${AI_MODELS.map(m => `<option value="${m.id}" ${m.id === state.aiModel ? "selected" : ""}>${m.label}</option>`).join("")}
+                  </select>
+                  <p class="text-xs text-[var(--muted-foreground)]">${activeModel.desc}</p>
+                </div>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">
+                🔒 安全性說明：您的 API Key 只存在這台裝置的瀏覽器 <code>localStorage</code>，直接由瀏覽器連線至 Google Gemini API，絕不會寫入 GitHub 公開網頁。
+              </p>
+            </div>
+          ` : `
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--card-border)] text-xs">
+              <span class="text-[var(--muted-foreground)]">目前模型：<strong class="text-[var(--foreground)]">${activeModel.label}</strong></span>
+              <span class="text-[var(--muted-foreground)]">已載入全家 3 人保單（32 項險種）＋ 115 年車險</span>
+            </div>
+          `}
+
+          <!-- Focus Filter -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-[var(--muted-foreground)]">提問焦點：</span>
+            ${focusOptions.map(([id, label]) => `
+              <button type="button" data-ai-focus="${id}" data-active="${state.aiFocus === id}"
+                class="chip-btn px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer">
+                ${label}
+              </button>
+            `).join("")}
+          </div>
+
+          ${state.aiError ? `
+            <div role="alert" class="p-3 rounded-xl border text-xs font-medium"
+              style="background: color-mix(in srgb, var(--danger) 12%, transparent); border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--foreground);">
+              ▲ ${escapeHtml(state.aiError)}
+            </div>
+          ` : ""}
+
+          <!-- Chat Area -->
+          <div id="ai-chat-scroll" class="rounded-2xl border border-[var(--card-border)] bg-[var(--background)] p-3 sm:p-4 space-y-3 min-h-[320px] max-h-[540px] overflow-y-auto">
+            ${state.aiMessages.length === 0 ? `
+              <div class="py-4 space-y-4">
+                <div class="text-center space-y-1">
+                  <div class="text-sm font-bold text-[var(--foreground)]">有理賠、條款或補強疑問嗎？直接點選下方情境或自由發問</div>
+                  <div class="text-xs text-[var(--muted-foreground)]">支援多輪追問，並會結合全家已核對的實單保額與條款細節回覆</div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  ${prompts.map(q => `
+                    <button type="button" data-ai-quick="${escapeHtml(q)}"
+                      class="text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs text-[var(--foreground)] leading-relaxed transition cursor-pointer">
+                      <span class="font-bold mr-1" style="color: var(--primary);">✦</span>${escapeHtml(q)}
+                    </button>
+                  `).join("")}
+                </div>
+              </div>
+            ` : state.aiMessages.map((msg, idx) => {
+              if (msg.role === "user") {
+                return `
+                  <div class="flex justify-end">
+                    <div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl rounded-br-md text-xs sm:text-sm leading-relaxed whitespace-pre-wrap"
+                      style="background: var(--primary); color: var(--primary-foreground);">
+                      ${escapeHtml(msg.text)}
+                    </div>
+                  </div>
+                `;
+              }
+              const isLastStreaming = msg.streaming && idx === state.aiMessages.length - 1;
+              const usageLine = msg.usage
+                ? `Tokens：輸入 ${msg.usage.inputTokens.toLocaleString()} ／ 輸出 ${msg.usage.outputTokens.toLocaleString()}｜預估 US$${msg.usage.costUsd.toFixed(4)}（約 NT$${(msg.usage.costUsd * 32).toFixed(2)}）`
+                : "";
+              return `
+                <div class="flex justify-start">
+                  <div class="w-full sm:max-w-[92%] p-3.5 sm:p-4 rounded-2xl rounded-bl-md bg-[var(--card)] border border-[var(--border)] space-y-2 shadow-sm">
+                    <div class="flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] border-b border-[var(--card-border)] pb-1.5">
+                      <span class="font-bold text-[var(--foreground)]">✦ AI 保單顧問</span>
+                      <span class="font-mono text-[11px]">${escapeHtml(msg.model || state.aiModel)}</span>
+                    </div>
+                    <div ${isLastStreaming ? 'id="ai-streaming-content"' : ""} class="ai-md text-xs sm:text-sm text-[var(--foreground)]">
+                      ${msg.text ? renderSimpleMarkdown(msg.text) : '<span class="text-[var(--muted-foreground)]">正在閱讀全家保單條款並計算理賠…</span>'}${isLastStreaming ? '<span class="ai-cursor"></span>' : ""}
+                    </div>
+                    ${usageLine ? `
+                      <div class="pt-1.5 border-t border-[var(--card-border)] text-[11px] text-[var(--muted-foreground)] tabular-nums">
+                        ${usageLine}
+                      </div>
+                    ` : ""}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          <!-- Input Composer -->
+          <div class="flex flex-col sm:flex-row gap-2">
+            <textarea id="ai-input" rows="2" placeholder="輸入您的問題，例如：爸爸住院 4 天自費達文西手術 22 萬，富邦跟全球各賠多少？（Enter 送出，Shift+Enter 換行）"
+              ${state.aiStreaming ? "disabled" : ""}
+              class="flex-1 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--content)] text-xs sm:text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] resize-none">${escapeHtml(state.aiDraft)}</textarea>
+            <div class="flex sm:flex-col gap-2 shrink-0">
+              ${state.aiStreaming ? `
+                <button type="button" id="ai-stop-btn"
+                  class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer border"
+                  style="background: color-mix(in srgb, var(--danger) 16%, transparent); border-color: var(--danger); color: var(--foreground);">
+                  ■ 停止生成
+                </button>
+              ` : `
+                <button type="button" id="ai-send-btn"
+                  class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition"
+                  style="background: var(--primary); color: var(--primary-foreground);">
+                  送出提問 ↑
+                </button>
+              `}
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function bindAdvisorEvents() {
+      const toggleSet = document.getElementById("ai-toggle-settings");
+      if (toggleSet) toggleSet.addEventListener("click", () => {
+        state.aiSettingsOpen = !state.aiSettingsOpen;
+        render();
+      });
+
+      const resetBtn = document.getElementById("ai-reset-chat");
+      if (resetBtn) resetBtn.addEventListener("click", () => {
+        if (state.aiAbortCtrl) state.aiAbortCtrl.abort();
+        state.aiMessages = [];
+        state.aiInteractionId = null;
+        state.aiError = "";
+        state.aiStreaming = false;
+        render();
+      });
+
+      const showKeyBtn = document.getElementById("ai-toggle-show-key");
+      if (showKeyBtn) showKeyBtn.addEventListener("click", () => {
+        const inp = document.getElementById("ai-key-input");
+        if (inp) state.aiApiKey = inp.value;
+        state.aiShowKey = !state.aiShowKey;
+        render();
+      });
+
+      const saveKeyBtn = document.getElementById("ai-save-key");
+      if (saveKeyBtn) saveKeyBtn.addEventListener("click", () => {
+        const inp = document.getElementById("ai-key-input");
+        const val = (inp ? inp.value : "").trim();
+        if (!val) {
+          state.aiError = "請先貼上有效的 Gemini API Key。";
+          render();
+          return;
+        }
+        state.aiApiKey = val;
+        localStorage.setItem("ins-gemini-api-key", val);
+        state.aiSettingsOpen = false;
+        state.aiError = "";
+        render();
+      });
+
+      const clearKeyBtn = document.getElementById("ai-clear-key");
+      if (clearKeyBtn) clearKeyBtn.addEventListener("click", () => {
+        state.aiApiKey = "";
+        localStorage.removeItem("ins-gemini-api-key");
+        state.aiSettingsOpen = true;
+        render();
+      });
+
+      const modelSel = document.getElementById("ai-model-select");
+      if (modelSel) modelSel.addEventListener("change", (e) => {
+        state.aiModel = e.target.value;
+        localStorage.setItem("ins-gemini-model", state.aiModel);
+        state.aiInteractionId = null;
+        render();
+      });
+
+      document.querySelectorAll("[data-ai-focus]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.aiFocus = btn.dataset.aiFocus;
+          render();
+        });
+      });
+
+      document.querySelectorAll("[data-ai-quick]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          sendAdvisorQuestion(btn.dataset.aiQuick);
+        });
+      });
+
+      const ta = document.getElementById("ai-input");
+      if (ta) {
+        ta.addEventListener("input", (e) => {
+          state.aiDraft = e.target.value;
+        });
+        ta.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            sendAdvisorQuestion();
+          }
+        });
+      }
+
+      const sendBtn = document.getElementById("ai-send-btn");
+      if (sendBtn) sendBtn.addEventListener("click", () => sendAdvisorQuestion());
+
+      const stopBtn = document.getElementById("ai-stop-btn");
+      if (stopBtn) stopBtn.addEventListener("click", () => {
+        if (state.aiAbortCtrl) state.aiAbortCtrl.abort();
+      });
+    }
+
+    // =========================================================================
     // RENDER LOOP & EVENTS
     // =========================================================================
     function switchTab(tab) {
@@ -1360,6 +2088,9 @@
       } else if (state.tab === "simulator") {
         root.innerHTML = renderSimulator();
         bindSimEvents();
+      } else if (state.tab === "advisor") {
+        root.innerHTML = renderAdvisor();
+        bindAdvisorEvents();
       } else if (state.tab === "car") {
         root.innerHTML = renderCar();
       }
